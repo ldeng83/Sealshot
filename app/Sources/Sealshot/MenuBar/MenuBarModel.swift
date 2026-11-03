@@ -16,7 +16,7 @@ enum MenuBarAction: Equatable {
     case captureRepeat
     case recordScreen, recordSelection
     case openEditor, openLibrary, newFromClipboard, importImage
-    case settings, checkForUpdates, lockNow, quit
+    case settings, checkForUpdates, sendFeedback, lockNow, quit
     case pauseResume, stopRecording
 }
 
@@ -96,6 +96,7 @@ enum MenuBarModel {
         case .importImage:       return "photo.badge.plus"
         case .settings:          return "gearshape"
         case .checkForUpdates:   return "arrow.triangle.2.circlepath"
+        case .sendFeedback:      return "exclamationmark.bubble"
         case .lockNow:           return "lock"
         case .quit:              return "power"
         case .pauseResume:       return "pause.circle"
@@ -138,6 +139,8 @@ enum MenuBarModel {
                 rows.append(.item("Check for Updates…", .checkForUpdates,
                                   enabled: context.updateCheckReady && !locked))
             }
+            // Stays enabled while locked: the form never touches captures.
+            rows.append(.item("Send Feedback…", .sendFeedback))
             if context.encryptionEnabled {
                 rows.append(.item("Lock Now", .lockNow, enabled: context.sessionUnlocked))
             }

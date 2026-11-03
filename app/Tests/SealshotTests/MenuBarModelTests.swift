@@ -37,7 +37,7 @@ final class MenuBarModelTests: XCTestCase {
             .captureScroll, .captureLive, .captureRepeat,
             .recordScreen, .recordSelection, .pauseResume, .stopRecording,
             .openEditor, .openLibrary, .newFromClipboard, .importImage,
-            .settings, .checkForUpdates, .lockNow, .quit,
+            .settings, .checkForUpdates, .sendFeedback, .lockNow, .quit,
         ]
         for action in actions {
             let name = MenuBarModel.defaultIcon(for: action)
@@ -53,7 +53,7 @@ final class MenuBarModelTests: XCTestCase {
             .captureFullscreen, .captureDelayed, .captureScroll, .captureLive, .captureRepeat,
             .recordScreen, .recordSelection,
             .openEditor, .openLibrary, .newFromClipboard, .importImage,
-            .settings, .checkForUpdates, .lockNow,
+            .settings, .checkForUpdates, .sendFeedback, .lockNow,
             .quit,
         ])
     }

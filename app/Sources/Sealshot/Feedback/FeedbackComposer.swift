@@ -14,7 +14,9 @@ enum FeedbackComposer {
     /// Keeps the modeless fallback window alive; nil whenever no dialog is up.
     private static var fallbackWindow: NSWindow?
 
-    static func present() {
+    /// `prefill` is text already typed elsewhere (the feedback form, when its
+    /// submit failed); it opens the email body so nothing has to be retyped.
+    static func present(prefill: String = "") {
         // Custom centered card instead of NSAlert: macOS 26 pins the alert icon
         // top-left and no NSAlert config centers it (same reason as the import
         // notices — ImportNoticeView).
@@ -49,7 +51,7 @@ enum FeedbackComposer {
                 // gone before any mail client or NSAlert comes up.
                 window.orderOut(nil)
                 guard let diagnostics = choice else { return }
-                compose(includeDiagnostics: diagnostics)
+                compose(includeDiagnostics: diagnostics, prefill: prefill)
             }
         } else {
             // Nothing to host a sheet (no open window, e.g. menu-bar-only state).
@@ -61,7 +63,9 @@ enum FeedbackComposer {
                 guard let diagnostics = choice else { return }
                 // Off the current run-loop turn, so the button's own action has
                 // finished unwinding before the compose path runs.
-                DispatchQueue.main.async { compose(includeDiagnostics: diagnostics) }
+                DispatchQueue.main.async {
+                    compose(includeDiagnostics: diagnostics, prefill: prefill)
+                }
             }
             fallbackWindow = window
             window.center()
@@ -70,8 +74,8 @@ enum FeedbackComposer {
         }
     }
 
-    private static func compose(includeDiagnostics: Bool) {
-        var body = FeedbackBody.body()
+    private static func compose(includeDiagnostics: Bool, prefill: String) {
+        var body = prefill.isEmpty ? FeedbackBody.body() : prefill + "\n" + FeedbackBody.body()
         var logFile: URL?
         if includeDiagnostics {
             do {

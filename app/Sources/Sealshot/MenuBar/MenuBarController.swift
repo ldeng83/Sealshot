@@ -219,6 +219,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, RecordingStateObserver 
         case .importImage:       capture.presentImportPanel()
         case .settings:          capture.triggerOpenSettings()
         case .checkForUpdates:   UpdaterController.shared.checkForUpdates()
+        case .sendFeedback:      FeedbackFormWindow.present()
         case .lockNow:
             // Same guards as the global shortcut: no-op unless there is an
             // unlocked session to seal (the row is disabled then anyway).
