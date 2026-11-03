@@ -287,7 +287,7 @@ struct SealshotApp: App {
             // it only dead-ends in the system "Help isn't available" alert.
             // The Help menu keeps just our own "Send Feedback…".
             CommandGroup(replacing: .help) {
-                Button("Send Feedback…") { FeedbackComposer.present() }
+                Button("Send Feedback…") { FeedbackFormWindow.present() }
             }
         }
     }

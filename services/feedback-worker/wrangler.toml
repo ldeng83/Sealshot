@@ -1,0 +1,24 @@
+name = "sealshot-feedback"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+
+# Served at https://feedback.seal-shot.com (seal-shot.com's DNS is on
+# Cloudflare, so wrangler creates the record on first deploy).
+routes = [{ pattern = "feedback.seal-shot.com", custom_domain = true }]
+workers_dev = false
+
+[vars]
+# Where issues are filed. Change this and redeploy; the app needs no update.
+# Public repo: the app shows the user a link to the new issue.
+GITHUB_REPO = "ldeng83/Sealshot"
+ISSUE_LABELS = "feedback"
+# GITHUB_TOKEN is a secret: `npx wrangler secret put GITHUB_TOKEN`
+
+# At most 5 submissions per IP per 60 seconds.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+[observability]
+enabled = true

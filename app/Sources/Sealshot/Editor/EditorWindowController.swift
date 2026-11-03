@@ -190,6 +190,12 @@ final class EditorWindowController: NSWindowController {
     /// trailing edge.
     nonisolated static let floatingItemID =
         NSToolbarItem.Identifier("com.seal-shot.editor.floatingWindow")
+    /// Toolbar item id for the Report Issue button at the row's leading
+    /// edge, right after the window controls.
+    nonisolated static let feedbackItemID =
+        NSToolbarItem.Identifier("com.seal-shot.editor.quickFeedback")
+    /// SF Symbol for the Report Issue button; matches the menu bar row.
+    nonisolated static let feedbackSymbol = "exclamationmark.bubble"
     /// Test hook for the private tabs identifier.
     nonisolated static var tabsItemIDForTesting: NSToolbarItem.Identifier { tabsItemID }
 
@@ -1783,6 +1789,32 @@ final class EditorWindowController: NSWindowController {
         item.view = pill
         item.label = "Floating Capture Window"
         return item
+    }
+
+    /// Report Issue: a labelled (icon + text) button that opens the Send
+    /// Feedback form (`FeedbackFormWindow`). First toolbar item, so it sits
+    /// right after the traffic-light window controls.
+    private func makeFeedbackToolbarItem() -> NSToolbarItem {
+        let button = NSButton(
+            title: "Report Issue",
+            image: NSImage(systemSymbolName: Self.feedbackSymbol,
+                           accessibilityDescription: nil) ?? NSImage(),
+            target: self,
+            action: #selector(reportIssueClicked(_:)))
+        button.bezelStyle = .toolbar
+        button.imagePosition = .imageLeading
+        button.imageHugsTitle = true
+        button.toolTip = "Report an issue or send feedback about Sealshot"
+        button.setAccessibilityLabel("Report Issue")
+
+        let item = NSToolbarItem(itemIdentifier: Self.feedbackItemID)
+        item.view = button
+        item.label = "Report Issue"
+        return item
+    }
+
+    @objc private func reportIssueClicked(_ sender: Any?) {
+        FeedbackFormWindow.present()
     }
 
     /// Report the PANEL's state on the button. Picture-in-picture is the
@@ -6105,10 +6137,10 @@ extension EditorWindowController: NSToolbarDelegate {
     /// floating-window toggle to the trailing edge. Exposed as a stored list so
     /// the tests assert against the real thing rather than a copy of it.
     nonisolated static let toolbarDefaultIDs: [NSToolbarItem.Identifier] =
-        [tabsItemID, .flexibleSpace, floatingItemID]
+        [feedbackItemID, tabsItemID, .flexibleSpace, floatingItemID]
 
     nonisolated static let toolbarAllowedIDs: [NSToolbarItem.Identifier] =
-        [.flexibleSpace, tabsItemID, floatingItemID]
+        [.flexibleSpace, tabsItemID, feedbackItemID, floatingItemID]
 
     nonisolated func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         Self.toolbarDefaultIDs
@@ -6126,6 +6158,9 @@ extension EditorWindowController: NSToolbarDelegate {
         MainActor.assumeIsolated {
             if itemIdentifier == Self.floatingItemID {
                 return makeFloatingWindowToolbarItem()
+            }
+            if itemIdentifier == Self.feedbackItemID {
+                return makeFeedbackToolbarItem()
             }
             guard itemIdentifier == Self.tabsItemID else { return nil }
             // Rebuild the control if it was torn down, so the tabs can never be

@@ -11,7 +11,7 @@ final class EditorToolbarFloatingItemTests: XCTestCase {
     /// `centeredItemIdentifier` before the button could be added.
     func testToolbar_neverCentresTheSwitcherBySymmetryAlone() {
         let ids = EditorWindowController.toolbarDefaultIDs
-        XCTAssertEqual(ids.first, EditorWindowController.tabsItemIDForTesting)
+        XCTAssertTrue(ids.contains(EditorWindowController.tabsItemIDForTesting))
         XCTAssertEqual(ids.filter { $0 == .flexibleSpace }.count, 1,
                        "a second flexible space means the switcher is being centred by symmetry")
     }
@@ -21,10 +21,24 @@ final class EditorToolbarFloatingItemTests: XCTestCase {
                        EditorWindowController.floatingItemID)
     }
 
-    func testToolbar_allowsBothItems() {
+    func testToolbar_allowsAllItems() {
         let ids = EditorWindowController.toolbarAllowedIDs
         XCTAssertTrue(ids.contains(EditorWindowController.tabsItemIDForTesting))
         XCTAssertTrue(ids.contains(EditorWindowController.floatingItemID))
+        XCTAssertTrue(ids.contains(EditorWindowController.feedbackItemID))
+    }
+
+    // MARK: Report Issue
+
+    /// First item = leading edge, right after the traffic-light controls.
+    func testToolbar_putsReportIssueFirst_nextToTheWindowControls() {
+        XCTAssertEqual(EditorWindowController.toolbarDefaultIDs.first,
+                       EditorWindowController.feedbackItemID)
+    }
+
+    func testFeedbackItem_symbolResolvesOnThisOS() {
+        XCTAssertNotNil(NSImage(systemSymbolName: EditorWindowController.feedbackSymbol,
+                                accessibilityDescription: nil))
     }
 
     func testFloatingItem_usesPipEnterWhenClosedAndPipExitWhenOpen() {
