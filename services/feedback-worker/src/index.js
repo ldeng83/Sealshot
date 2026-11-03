@@ -13,6 +13,28 @@ const json = (status, data, extraHeaders = {}) =>
     headers: { "Content-Type": "application/json; charset=utf-8", ...extraHeaders },
   });
 
+/** Body as text, or null as soon as it exceeds `limit` bytes. */
+async function readCapped(request, limit) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { bytes.set(c, offset); offset += c.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 async function createIssue(env, issue) {
   return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues`, {
     method: "POST",
@@ -49,10 +71,14 @@ export default {
       }
     }
 
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).length > LIMITS.requestBytes) {
-      return json(413, { error: "That feedback is too large." });
+    // Refuse oversized bodies before reading them: on the declared length
+    // first, then by counting bytes as they stream in.
+    const tooLarge = () => json(413, { error: "That feedback is too large." });
+    if (Number(request.headers.get("Content-Length") ?? 0) > LIMITS.requestBytes) {
+      return tooLarge();
     }
+    const raw = await readCapped(request, LIMITS.requestBytes);
+    if (raw === null) return tooLarge();
     let input;
     try {
       input = JSON.parse(raw);

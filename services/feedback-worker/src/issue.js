@@ -29,16 +29,35 @@ function cleanMeta(value) {
   return [...clean(value).replace(/\s+/g, " ").trim()].slice(0, LIMITS.meta).join("");
 }
 
+const ZWSP = "​";
+
 /**
  * Anonymous text must not ping real GitHub users or teams: break every
  * `@handle` with a zero-width space so GitHub renders it but never notifies.
+ * Used on its own for the title, which GitHub shows as plain text.
  */
 export function neutralizeMentions(s) {
-  return s.replace(/@(?=[A-Za-z0-9_-])/g, "@​");
+  return s.replace(/@(?=[A-Za-z0-9_-])/g, `@${ZWSP}`);
 }
 
-/** Markdown table cells cannot contain a raw pipe or newline. */
-const cell = (s) => s.replace(/\|/g, "\\|");
+/**
+ * Make anonymous text inert before it is posted, under the maintainer's
+ * account, on a public repo:
+ *  - no notifications: `@handle` is broken (as above);
+ *  - no cross-references: `#123`, `owner/repo#123` and github.com links are
+ *    broken, so the text can't plant "mentioned this" backlinks in other
+ *    projects' issues;
+ *  - no formatting: every ASCII punctuation character is backslash-escaped,
+ *    so headings, raw HTML, HTML entities (`&#64;` → "@") and disguised
+ *    links (`[text](url)`) all render as the literal characters typed.
+ * Line breaks are kept; GitHub shows them as typed.
+ */
+export function escapeUntrusted(s) {
+  return neutralizeMentions(s)
+    .replace(/#(?=[A-Za-z0-9])/g, `#${ZWSP}`)
+    .replace(/github\.com/gi, (m) => m.replace(".", `${ZWSP}.`))
+    .replace(/[!-/:-@[-`{-~]/g, "\\$&");
+}
 
 /**
  * Validate the JSON body sent by the app.
@@ -77,12 +96,12 @@ export function validateSubmission(input) {
 /** Build the GitHub "create an issue" request body from a validated submission. */
 export function buildIssue(submission, labels = []) {
   const description = submission.description
-    ? neutralizeMentions(submission.description)
+    ? escapeUntrusted(submission.description)
     : "_No description given._";
 
   const rows = META_FIELDS
     .filter(([key]) => submission[key])
-    .map(([key, name]) => `| ${name} | ${cell(neutralizeMentions(submission[key]))} |`);
+    .map(([key, name]) => `| ${name} | ${escapeUntrusted(submission[key])} |`);
   const environment = rows.length
     ? ["", "---", "", "| | |", "|---|---|", ...rows].join("\n")
     : "";

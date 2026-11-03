@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildIssue, neutralizeMentions, parseLabels, validateSubmission } from "../src/issue.js";
+import {
+  buildIssue, escapeUntrusted, neutralizeMentions, parseLabels, validateSubmission,
+} from "../src/issue.js";
 import worker from "../src/index.js";
 
 // --- validation --------------------------------------------------------------
@@ -49,14 +51,37 @@ test("mentions are neutralised but emails left readable", () => {
   assert.equal(neutralizeMentions("a @ b"), "a @ b");
 });
 
+const Z = "​";
+
+test("untrusted text can't format, embed HTML or hide links", () => {
+  assert.equal(escapeUntrusted("# Notice"), "\\# Notice");
+  assert.equal(escapeUntrusted("<img src=x>"), "\\<img src\\=x\\>");
+  assert.equal(escapeUntrusted("[update](https://e.example)"),
+               "\\[update\\]\\(https\\:\\/\\/e\\.example\\)");
+  assert.equal(escapeUntrusted("a_b *c*"), "a\\_b \\*c\\*");
+  assert.equal(escapeUntrusted("line one\nline two"), "line one\nline two");
+});
+
+test("HTML entities can't smuggle a mention", () => {
+  // The & is escaped, so "&#64;" shows literally instead of becoming "@".
+  assert.equal(escapeUntrusted("&#64;octocat"), `\\&\\#${Z}64\\;octocat`);
+});
+
+test("untrusted text can't mention or cross-reference", () => {
+  const out = escapeUntrusted("@octocat see #12, other/repo#5, https://GitHub.com/o/r/issues/1");
+  assert.ok(!/@[A-Za-z]/.test(out), "every @handle is broken");
+  assert.ok(!/#\d/.test(out), "every #N is broken");
+  assert.ok(!/github\\?\.com/i.test(out), "github.com links are broken");
+});
+
 test("issue has prefixed title, description, environment table and labels", () => {
   const issue = buildIssue(
     { title: "Ping @x", description: "Body @y", version: "0.8.3 (26)", edition: "Direct",
       os: "A|B", arch: "" },
     ["feedback"]);
-  assert.equal(issue.title, "[Feedback] Ping @​x");
-  assert.ok(issue.body.startsWith("Body @​y"));
-  assert.ok(issue.body.includes("| Version | 0.8.3 (26) |"));
+  assert.equal(issue.title, `[Feedback] Ping @${Z}x`, "titles are plain text: not escaped");
+  assert.ok(issue.body.startsWith(`Body \\@${Z}y`));
+  assert.ok(issue.body.includes("| Version | 0\\.8\\.3 \\(26\\) |"));
   assert.ok(issue.body.includes("| macOS | A\\|B |"));
   assert.ok(!issue.body.includes("Architecture"), "empty fields are omitted");
   assert.deepEqual(issue.labels, ["feedback"]);
@@ -138,6 +163,9 @@ test("rejects bad requests before calling GitHub", async () => {
   assert.equal((await worker.fetch(post("not json"), env)).status, 400);
   assert.equal((await worker.fetch(post({ title: "" }), env)).status, 400);
   assert.equal((await worker.fetch(post({ title: "t", description: "x".repeat(40000) }), env)).status, 413);
+  // A declared length over the cap is refused without reading the body.
+  assert.equal((await worker.fetch(post("{}", { "Content-Type": "application/json",
+                                                "Content-Length": "999999" }), env)).status, 413);
   assert.equal(calls.length, 0);
 });
 
